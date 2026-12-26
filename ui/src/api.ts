@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { inferLabelAndCli, recordApiCall } from "./apiHistory";
 import { getRegion, useRegion } from "./region";
 
 /** Header the backend requires on every state-changing request (CSRF guard). */
@@ -25,9 +26,35 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     init.body = JSON.stringify(body);
     headers["Content-Type"] = "application/json";
   }
+
+  const started = performance.now();
   const res = await fetch(`/api${path}`, init);
+  const durationMs = Math.round(performance.now() - started);
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: any = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
+
+  // Record in API History (skip noisy polling endpoints)
+  if (!path.startsWith("/health") && !path.startsWith("/inventory")) {
+    const info = inferLabelAndCli(method, path, body instanceof FormData ? "[FormData upload]" : body, region ?? "us-east-1");
+    recordApiCall({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: new Date().toLocaleTimeString(),
+      method,
+      path,
+      label: info.label,
+      status: res.status,
+      durationMs,
+      request: body instanceof FormData ? "[FormData upload]" : body ?? null,
+      response: data,
+      cli: info.cli,
+    });
+  }
+
   if (!res.ok) {
     throw new ApiError(res.status, data?.error ?? "Error", data?.message ?? data?.detail?.[0]?.msg ?? res.statusText);
   }
@@ -62,7 +89,7 @@ export function useApi<T>(path: string | null): Loadable<T> {
   const [loading, setLoading] = useState(false);
   const [tick, setTick] = useState(0);
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  const region = useRegion(); // refetch when the region changes
+  const region = useRegion();
 
   useEffect(() => {
     if (path === null) return;

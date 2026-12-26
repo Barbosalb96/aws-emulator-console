@@ -1,58 +1,118 @@
-import { ReactNode, useState } from "react";
+import Alert from "@cloudscape-design/components/alert";
+import Box from "@cloudscape-design/components/box";
+import Button from "@cloudscape-design/components/button";
+import Container from "@cloudscape-design/components/container";
+import FormField from "@cloudscape-design/components/form-field";
+import Header from "@cloudscape-design/components/header";
+import KeyValuePairs from "@cloudscape-design/components/key-value-pairs";
+import Link from "@cloudscape-design/components/link";
+import SpaceBetween from "@cloudscape-design/components/space-between";
+import Spinner from "@cloudscape-design/components/spinner";
+import StatusIndicator from "@cloudscape-design/components/status-indicator";
+import CloudscapeTable from "@cloudscape-design/components/table";
+import CloudscapeTabs from "@cloudscape-design/components/tabs";
+import Textarea from "@cloudscape-design/components/textarea";
+import { ReactNode, useEffect, useState } from "react";
 import { ApiError } from "./api";
 import { confirmDialog } from "./confirm";
+import { useConsole } from "./consoleContext";
 import { parseJson, pretty } from "./lib/format";
 import { href, useRoute } from "./router";
 import { serviceById } from "./services";
 
-export function Page({ title, crumbs, actions, children, icon }: {
+export function Page({ title, subtitle, crumbs, actions, children, help }: {
   title: string;
+  subtitle?: string;
   icon?: string;
   crumbs?: { label: string; href?: string }[];
   actions?: ReactNode;
   children: ReactNode;
+  help?: ReactNode;
 }) {
-  const svc = serviceById(useRoute().segments[0]);
+  const route = useRoute();
+  const svc = serviceById(route.segments[0]);
+  const { openHelp, setBreadcrumbs } = useConsole();
+
+  useEffect(() => {
+    const items = crumbs
+      ? [{ text: "Console Home", href: "#/" }, ...crumbs.map((c) => ({ text: c.label, href: c.href ?? "#" }))]
+      : svc
+        ? [{ text: "Console Home", href: "#/" }, { text: svc.label, href: href([svc.id]) }]
+        : [{ text: "Console Home", href: "#/" }];
+    setBreadcrumbs(items);
+  }, [JSON.stringify(crumbs), svc?.id, setBreadcrumbs]);
+
   return (
-    <div className="page">
-      {crumbs && (
-        <nav className="crumbs">
-          {crumbs.map((c, i) => (
-            <span key={i}>
-              {c.href ? <a href={c.href}>{c.label}</a> : <span>{c.label}</span>}
-              {i < crumbs.length - 1 && <span className="sep">/</span>}
-            </span>
-          ))}
-        </nav>
-      )}
-      <header className="page-head">
-        {(icon || svc) && <img className="svc-icon xl" src={icon ?? svc!.icon} alt="" />}
-        <h1 title={title}>{title}</h1>
-        <div className="actions">
-          {actions}
-          {svc && !icon && (
-            <a className="btn secondary" href={href(["svc", svc.catalogId], { tab: "operations" })} title="Run any API operation">
-              All operations
-            </a>
-          )}
-        </div>
-      </header>
+    <SpaceBetween size="l">
+      <Header
+        variant="h1"
+        description={subtitle}
+        info={
+          <Link
+            variant="info"
+            onFollow={() =>
+              openHelp(
+                title,
+                help ?? (
+                  <SpaceBetween size="s">
+                    <Box variant="p">
+                      {subtitle ?? `Manage ${title} resources on your local AWS Emulator.`}
+                    </Box>
+                    {svc && (
+                      <Box variant="p">
+                        Need an API action not shown here? Open{" "}
+                        <Link href={href(["svc", svc.catalogId], { tab: "operations" })}>All operations</Link>.
+                      </Box>
+                    )}
+                  </SpaceBetween>
+                ),
+              )
+            }
+          >
+            Info
+          </Link>
+        }
+        actions={
+          <SpaceBetween direction="horizontal" size="xs">
+            {actions}
+            {svc && (
+              <Button href={href(["svc", svc.catalogId], { tab: "operations" })}>
+                All operations
+              </Button>
+            )}
+          </SpaceBetween>
+        }
+      >
+        {title}
+      </Header>
       {children}
-    </div>
+    </SpaceBetween>
   );
 }
 
-export function Card({ title, actions, children }: { title?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function Card({ title, count, actions, children }: {
+  title?: ReactNode;
+  count?: number;
+  actions?: ReactNode;
+  flush?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section className="card">
-      {(title || actions) && (
-        <div className="card-head">
-          <h2>{title}</h2>
-          <div className="actions">{actions}</div>
-        </div>
-      )}
-      <div className="card-body">{children}</div>
-    </section>
+    <Container
+      header={
+        title || actions ? (
+          <Header
+            variant="h2"
+            counter={typeof count === "number" ? `(${count})` : undefined}
+            actions={actions ? <SpaceBetween direction="horizontal" size="xs">{actions}</SpaceBetween> : undefined}
+          >
+            {title}
+          </Header>
+        ) : undefined
+      }
+    >
+      {children}
+    </Container>
   );
 }
 
@@ -63,7 +123,7 @@ export interface Column<T> {
   className?: string;
 }
 
-export function Table<T>({ columns, rows, onRowClick, empty = "Nothing here yet.", rowKey }: {
+export function Table<T>({ columns, rows, onRowClick, empty = "No items.", rowKey }: {
   columns: Column<T>[];
   rows: T[] | null;
   onRowClick?: (row: T) => void;
@@ -71,31 +131,35 @@ export function Table<T>({ columns, rows, onRowClick, empty = "Nothing here yet.
   rowKey?: (row: T, i: number) => string;
 }) {
   if (!rows) return null;
-  if (rows.length === 0) return <p className="empty">{empty}</p>;
   return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr>{columns.map((c) => <th key={c.key}>{c.label}</th>)}</tr>
-        </thead>
-        <tbody>
-          {rows.map((row, i) => (
-            <tr key={rowKey ? rowKey(row, i) : i} className={onRowClick ? "clickable" : undefined} onClick={() => onRowClick?.(row)}>
-              {columns.map((c) => (
-                <td key={c.key} className={c.className}>
-                  {c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? "")}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <CloudscapeTable
+      variant="embedded"
+      items={rows}
+      trackBy={(item) => {
+        const idx = rows.indexOf(item);
+        return rowKey ? rowKey(item, idx) : String(idx);
+      }}
+      onRowClick={onRowClick ? ({ detail }) => onRowClick(detail.item) : undefined}
+      columnDefinitions={columns.map((c) => ({
+        id: c.key,
+        header: c.label,
+        cell: (row: T) => c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? ""),
+      }))}
+      empty={
+        <Box textAlign="center" color="inherit" padding={{ vertical: "l" }}>
+          <Box variant="p" color="inherit">{empty}</Box>
+        </Box>
+      }
+    />
   );
 }
 
 export function Json({ value, maxHeight }: { value: unknown; maxHeight?: number }) {
-  return <pre className="json" style={maxHeight ? { maxHeight } : undefined}>{pretty(value)}</pre>;
+  return (
+    <pre className="aws-code-block" style={maxHeight ? { maxHeight } : undefined}>
+      {pretty(value)}
+    </pre>
+  );
 }
 
 export function JsonEditor({ value, onChange, rows = 8, label }: {
@@ -106,55 +170,60 @@ export function JsonEditor({ value, onChange, rows = 8, label }: {
 }) {
   const parsed = parseJson(value);
   return (
-    <label className="field">
-      {label && <span>{label}</span>}
-      <textarea className={`code ${parsed.ok ? "" : "invalid"}`} rows={rows} value={value} spellCheck={false}
-        onChange={(e) => onChange(e.target.value)} />
-      {!parsed.ok && <small className="error-text">Invalid JSON: {parsed.error}</small>}
-    </label>
+    <FormField
+      label={label}
+      errorText={!parsed.ok ? `Invalid JSON: ${parsed.error}` : undefined}
+    >
+      <Textarea
+        rows={rows}
+        value={value}
+        spellcheck={false}
+        onChange={({ detail }) => onChange(detail.value)}
+        placeholder="{ }"
+      />
+    </FormField>
   );
 }
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      {children}
-    </label>
-  );
+  return <FormField label={label}>{children}</FormField>;
 }
 
 export function ErrorBox({ error }: { error: string | null | undefined }) {
-  return error ? <div className="error-box">{error}</div> : null;
+  return error ? <Alert type="error">{error}</Alert> : null;
 }
 
 export function Loading({ show }: { show: boolean }) {
-  return show ? <div className="loading">Loading…</div> : null;
+  return show ? (
+    <Box padding="s">
+      <Spinner /> Loading…
+    </Box>
+  ) : null;
 }
 
 export function Badge({ value }: { value: string | null | undefined }) {
   const v = (value ?? "").toUpperCase();
-  const tone = ["ACTIVE", "SUCCEEDED", "ENABLED", "AVAILABLE", "SUCCESS", "200"].includes(v)
-    ? "ok"
-    : ["FAILED", "TIMED_OUT", "ABORTED", "DISABLED", "UNHANDLED"].includes(v)
-      ? "bad"
+  const type = ["ACTIVE", "SUCCEEDED", "ENABLED", "AVAILABLE", "SUCCESS", "200", "HEALTHY"].includes(v)
+    ? "success"
+    : ["FAILED", "TIMED_OUT", "ABORTED", "DISABLED", "UNHANDLED", "ERROR", "DESTRUCTIVE"].includes(v)
+      ? "error"
       : ["RUNNING", "CREATING", "PENDING", "UPDATING", "PROCESSING"].includes(v)
-        ? "warn"
-        : "neutral";
-  return <span className={`badge ${tone}`}>{value ?? "-"}</span>;
+        ? "in-progress"
+        : "info";
+  return <StatusIndicator type={type}>{value ?? "-"}</StatusIndicator>;
 }
 
 export function Tabs({ tabs, active, onChange }: { tabs: string[]; active: string; onChange: (t: string) => void }) {
   return (
-    <div className="tabs">
-      {tabs.map((t) => (
-        <button key={t} className={t === active ? "tab active" : "tab"} onClick={() => onChange(t)}>{t}</button>
-      ))}
-    </div>
+    <CloudscapeTabs
+      activeTabId={active}
+      onChange={({ detail }) => onChange(detail.activeTabId)}
+      tabs={tabs.map((t) => ({ id: t, label: t, content: null }))}
+    />
   );
 }
 
-/** Button that runs an async action, shows busy state, and reports errors. */
+/** Async button backed by Cloudscape Button with optional confirmation modal & Flashbar errors. */
 export function ActionButton({ onClick, children, variant = "primary", confirm, disabled }: {
   onClick: () => Promise<unknown>;
   children: ReactNode;
@@ -163,51 +232,51 @@ export function ActionButton({ onClick, children, variant = "primary", confirm, 
   disabled?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const { notify } = useConsole();
+
+  const btnVariant = variant === "primary" ? "primary" : "normal";
+
   return (
-    <span className="action-btn">
-      <button
-        className={`btn ${variant}`}
-        disabled={busy || disabled}
-        onClick={async (e) => {
-          e.stopPropagation();
-          if (
-            confirm &&
-            !(await confirmDialog({
-              title: confirm,
-              message: variant === "danger" ? "This can't be undone." : undefined,
-              confirmLabel: typeof children === "string" ? children : "Confirm",
-              danger: variant === "danger",
-            }))
-          )
-            return;
-          setBusy(true);
-          setErr(null);
-          try {
-            await onClick();
-          } catch (ex) {
-            setErr(ex instanceof ApiError ? `${ex.code}: ${ex.message}` : (ex as Error).message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        {busy ? "Working…" : children}
-      </button>
-      {err && <span className="error-text inline">{err}</span>}
-    </span>
+    <Button
+      variant={btnVariant}
+      loading={busy}
+      disabled={disabled}
+      onClick={async () => {
+        if (
+          confirm &&
+          !(await confirmDialog({
+            title: confirm,
+            message: variant === "danger" ? "This action cannot be undone." : undefined,
+            confirmLabel: typeof children === "string" ? children : "Confirm",
+            danger: variant === "danger",
+          }))
+        ) {
+          return;
+        }
+        setBusy(true);
+        try {
+          await onClick();
+        } catch (ex) {
+          notify({
+            type: "error",
+            header: ex instanceof ApiError ? ex.code : "Operation failed",
+            content: ex instanceof ApiError ? ex.message : (ex as Error).message,
+          });
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {children}
+    </Button>
   );
 }
 
 export function Kv({ rows }: { rows: [string, ReactNode][] }) {
   return (
-    <dl className="kv">
-      {rows.map(([k, v]) => (
-        <div key={k}>
-          <dt>{k}</dt>
-          <dd>{v ?? "-"}</dd>
-        </div>
-      ))}
-    </dl>
+    <KeyValuePairs
+      columns={Math.min(Math.max(rows.length, 1), 3)}
+      items={rows.map(([label, value]) => ({ label, value: value ?? "-" }))}
+    />
   );
 }

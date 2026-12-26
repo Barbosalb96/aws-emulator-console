@@ -415,12 +415,9 @@
    "protocol": "json",
    "operations": 75,
    "listOps": [
-    "ListApplicationDPUSizes",
-    "ListCapacityReservations",
-    "ListDataCatalogs",
+    "ListWorkGroups",
     "ListNamedQueries",
-    "ListQueryExecutions",
-    "ListWorkGroups"
+    "ListDataCatalogs"
    ]
   },
   {
@@ -488,12 +485,8 @@
    "protocol": "rest-json",
    "operations": 115,
    "listOps": [
-    "ListBackupAccessPoints",
-    "ListBackupJobSummaries",
-    "ListBackupJobs",
-    "ListBackupPlans",
     "ListBackupVaults",
-    "ListCopyJobSummaries"
+    "ListBackupPlans"
    ]
   },
   {
@@ -1057,11 +1050,7 @@
    "protocol": "smithy-rpc-v2-cbor",
    "operations": 55,
    "listOps": [
-    "DescribeAlarmHistory",
     "DescribeAlarms",
-    "DescribeAnomalyDetectors",
-    "DescribeInsightRules",
-    "ListAlarmMuteRules",
     "ListDashboards"
    ]
   },
@@ -1950,8 +1939,7 @@
    "protocol": "rest-json",
    "operations": 70,
    "listOps": [
-    "ListClusters",
-    "ListEksAnywhereSubscriptions"
+    "ListClusters"
    ]
   },
   {
@@ -1974,11 +1962,8 @@
    "operations": 77,
    "listOps": [
     "DescribeCacheClusters",
-    "DescribeCacheParameterGroups",
-    "DescribeCacheSecurityGroups",
-    "DescribeCacheSubnetGroups",
-    "DescribeEvents",
-    "DescribeGlobalReplicationGroups"
+    "DescribeReplicationGroups",
+    "DescribeServerlessCaches"
    ]
   },
   {
@@ -2019,11 +2004,8 @@
    "protocol": "query",
    "operations": 51,
    "listOps": [
-    "DescribeListeners",
     "DescribeLoadBalancers",
-    "DescribeRules",
-    "DescribeTargetGroups",
-    "DescribeTrustStores"
+    "DescribeTargetGroups"
    ]
   },
   {
@@ -2118,11 +2100,9 @@
    "protocol": "rest-json",
    "operations": 52,
    "listOps": [
-    "DescribeInboundCrossClusterSearchConnections",
+    "ListDomainNames",
     "DescribeOutboundCrossClusterSearchConnections",
-    "DescribePackages",
-    "DescribeReservedElasticsearchInstances",
-    "ListDomainNames"
+    "DescribePackages"
    ]
   },
   {
@@ -2371,12 +2351,9 @@
    "protocol": "json",
    "operations": 314,
    "listOps": [
-    "DescribeInboundIntegrations",
-    "DescribeIntegrations",
-    "ListBlueprints",
-    "ListColumnStatisticsTaskRuns",
-    "ListCrawlers",
-    "ListDataQualityEvaluationConfigs"
+    "GetDatabases",
+    "GetJobs",
+    "GetCrawlers"
    ]
   },
   {
@@ -2912,10 +2889,7 @@
    "protocol": "json",
    "operations": 45,
    "listOps": [
-    "ListChannels",
-    "ListShards",
-    "ListStreams",
-    "ListTagsForStream"
+    "ListStreams"
    ]
   },
   {
@@ -3669,8 +3643,8 @@
    "protocol": "rest-json",
    "operations": 25,
    "listOps": [
-    "DescribeBrokerInstanceOptions",
-    "ListBrokers"
+    "ListBrokers",
+    "ListConfigurations"
    ]
   },
   {
@@ -3946,11 +3920,9 @@
    "protocol": "rest-json",
    "operations": 103,
    "listOps": [
-    "DescribeInboundConnections",
-    "DescribeOutboundConnections",
-    "DescribePackages",
-    "DescribeReservedInstances",
+    "ListDomainNames",
     "ListApplications",
+    "DescribePackages",
     "ListDirectQueryDataSources"
    ]
   },
@@ -5064,12 +5036,9 @@
    "protocol": "query",
    "operations": 71,
    "listOps": [
-    "DescribeActiveReceiptRuleSet",
-    "ListConfigurationSets",
     "ListIdentities",
-    "ListReceiptFilters",
-    "ListReceiptRuleSets",
-    "ListVerifiedEmailAddresses"
+    "ListConfigurationSets",
+    "ListReceiptRuleSets"
    ]
   },
   {
@@ -5081,12 +5050,9 @@
    "protocol": "rest-json",
    "operations": 116,
    "listOps": [
-    "ListConfigurationSets",
-    "ListContactLists",
-    "ListDedicatedIpPools",
-    "ListDeliverabilityTestReports",
     "ListEmailIdentities",
-    "ListExportJobs"
+    "ListConfigurationSets",
+    "ListContactLists"
    ]
   },
   {

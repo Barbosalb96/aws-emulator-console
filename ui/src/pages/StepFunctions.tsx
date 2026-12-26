@@ -1,6 +1,22 @@
+import Alert from "@cloudscape-design/components/alert";
+import Box from "@cloudscape-design/components/box";
+import Button from "@cloudscape-design/components/button";
+import Container from "@cloudscape-design/components/container";
+import FormField from "@cloudscape-design/components/form-field";
+import Grid from "@cloudscape-design/components/grid";
+import Header from "@cloudscape-design/components/header";
+import Input from "@cloudscape-design/components/input";
+import KeyValuePairs from "@cloudscape-design/components/key-value-pairs";
+import Link from "@cloudscape-design/components/link";
+import Modal from "@cloudscape-design/components/modal";
+import Select from "@cloudscape-design/components/select";
+import SpaceBetween from "@cloudscape-design/components/space-between";
+import Table from "@cloudscape-design/components/table";
+import Tabs from "@cloudscape-design/components/tabs";
 import { useEffect, useState } from "react";
-import { api, q, useApi } from "../api";
-import { ActionButton, Badge, Card, ErrorBox, Json, JsonEditor, Kv, Loading, Page, Table, Tabs } from "../components";
+import { api, ApiError, q, runOp, useApi } from "../api";
+import { Badge, Json, JsonEditor } from "../components";
+import { useConsole } from "../consoleContext";
 import { arnName, formatDate, parseJson } from "../lib/format";
 import { href, navigate } from "../router";
 
@@ -16,140 +32,309 @@ export function StepFunctions({ segments, query }: { segments: string[]; query: 
 
 function MachineList() {
   const machines = useApi<Machine[]>("/stepfunctions/machines");
+  const roles = useApi<{ RoleName: string; Arn: string }[]>("/iam/roles");
+  const { notify, setBreadcrumbs } = useConsole();
+  const [showCreate, setShowCreate] = useState(false);
+  const [smName, setSmName] = useState("");
+  const [smType, setSmType] = useState<"STANDARD" | "EXPRESS">("STANDARD");
+  const [smRole, setSmRole] = useState("");
+  const [smDef, setSmDef] = useState(
+    JSON.stringify(
+      {
+        Comment: "Workflow de exemplo",
+        StartAt: "Hello",
+        States: {
+          Hello: { Type: "Pass", Result: "Olá do Step Functions!", End: true },
+        },
+      },
+      null,
+      2,
+    ),
+  );
+
+  useEffect(() => {
+    setBreadcrumbs([
+      { text: "Console Home", href: "#/" },
+      { text: "AWS Step Functions", href: href(["stepfunctions"]) },
+      { text: "State machines", href: href(["stepfunctions"]) },
+    ]);
+  }, [setBreadcrumbs]);
+
   return (
-    <Page title="Step Functions" actions={<button className="btn secondary" onClick={machines.reload}>Refresh</button>}>
-      <ErrorBox error={machines.error} />
-      <Card title="State machines">
-        <Loading show={machines.loading && !machines.data} />
-        <Table rows={machines.data} rowKey={(m) => m.stateMachineArn}
-          onRowClick={(m) => navigate(["stepfunctions", "machine"], { arn: m.stateMachineArn })}
-          columns={[
-            { key: "name", label: "Name", render: (m) => <a href={href(["stepfunctions", "machine"], { arn: m.stateMachineArn })}>{m.name}</a> },
-            { key: "type", label: "Type", render: (m) => <Badge value={m.type} /> },
-            { key: "creationDate", label: "Created", render: (m) => formatDate(m.creationDate) },
-          ]} />
-      </Card>
-    </Page>
+    <SpaceBetween size="l">
+      {machines.error && <Alert type="error">{machines.error}</Alert>}
+      <Table
+        header={
+          <Header
+            variant="h1"
+            counter={`(${machines.data?.length ?? 0})`}
+            actions={
+              <SpaceBetween direction="horizontal" size="xs">
+                <Button iconName="refresh" onClick={machines.reload} />
+                <Button variant="primary" onClick={() => setShowCreate(true)}>Create state machine</Button>
+              </SpaceBetween>
+            }
+          >
+            State machines
+          </Header>
+        }
+        loading={machines.loading && !machines.data}
+        items={machines.data ?? []}
+        trackBy="stateMachineArn"
+        columnDefinitions={[
+          { id: "name", header: "Name", cell: (m) => <Link href={href(["stepfunctions", "machine"], { arn: m.stateMachineArn })}>{m.name}</Link> },
+          { id: "type", header: "Type", cell: (m) => <Badge value={m.type} /> },
+          { id: "created", header: "Creation date", cell: (m) => formatDate(m.creationDate) },
+        ]}
+        empty={<Box textAlign="center" padding={{ vertical: "l" }} color="text-body-secondary">No Step Functions state machines yet.</Box>}
+      />
+
+      <Modal
+        visible={showCreate}
+        onDismiss={() => setShowCreate(false)}
+        size="large"
+        header="Create state machine"
+        footer={
+          <Box float="right">
+            <SpaceBetween direction="horizontal" size="xs">
+              <Button variant="link" onClick={() => setShowCreate(false)}>Cancel</Button>
+              <Button
+                variant="primary"
+                disabled={!smName.trim()}
+                onClick={async () => {
+                  try {
+                    const roleArn = smRole || roles.data?.[0]?.Arn || "arn:aws:iam::000000000000:role/backend-app-role";
+                    await runOp("stepfunctions", "CreateStateMachine", {
+                      name: smName.trim(),
+                      type: smType,
+                      roleArn,
+                      definition: smDef,
+                    });
+                    notify({ type: "success", header: `State machine "${smName.trim()}" created` });
+                    setSmName("");
+                    setShowCreate(false);
+                    machines.reload();
+                  } catch (e) {
+                    notify({ type: "error", header: "Failed", content: e instanceof ApiError ? e.message : (e as Error).message });
+                  }
+                }}
+              >
+                Create
+              </Button>
+            </SpaceBetween>
+          </Box>
+        }
+      >
+        <SpaceBetween size="m">
+          <FormField label="Name">
+            <Input value={smName} onChange={({ detail }) => setSmName(detail.value)} placeholder="meu-workflow" />
+          </FormField>
+          <FormField label="Type">
+            <Select
+              selectedOption={{ value: smType, label: smType }}
+              onChange={({ detail }) => setSmType((detail.selectedOption.value as "STANDARD" | "EXPRESS") ?? "STANDARD")}
+              options={[
+                { value: "STANDARD", label: "STANDARD" },
+                { value: "EXPRESS", label: "EXPRESS" },
+              ]}
+            />
+          </FormField>
+          <FormField label="IAM Role">
+            <Select
+              selectedOption={smRole ? { value: smRole, label: arnName(smRole) } : roles.data?.[0] ? { value: roles.data[0].Arn, label: roles.data[0].RoleName } : null}
+              onChange={({ detail }) => setSmRole(detail.selectedOption.value ?? "")}
+              options={(roles.data ?? []).map((r) => ({ value: r.Arn, label: r.RoleName }))}
+            />
+          </FormField>
+          <JsonEditor value={smDef} onChange={setSmDef} label="ASL Definition (JSON)" rows={10} />
+        </SpaceBetween>
+      </Modal>
+    </SpaceBetween>
   );
 }
 
 function MachineDetail({ arn }: { arn: string }) {
   const d = useApi<{ machine: Record<string, any>; executions: Execution[] }>(`/stepfunctions/machine${q({ arn })}`);
-  const [tab, setTab] = useState("Executions");
+  const { notify, setBreadcrumbs } = useConsole();
+  const [tab, setTab] = useState("executions");
   const [input, setInput] = useState('{\n  "key": "value"\n}');
+  const [starting, setStarting] = useState(false);
   const [syncResult, setSyncResult] = useState<unknown>(null);
   const parsed = parseJson(input);
   const def = d.data?.machine.definition as { StartAt?: string; States?: Record<string, any> } | undefined;
   const states = Object.entries(def?.States ?? {}).map(([name, s]) => ({
-    name, type: s.Type, next: s.End ? "(end)" : s.Next ?? (s.Choices ? s.Choices.map((c: any) => c.Next).concat(s.Default ?? []).join(", ") : ""),
+    name,
+    type: s.Type,
+    next: s.End ? "(end)" : s.Next ?? (s.Choices ? s.Choices.map((c: any) => c.Next).concat(s.Default ?? []).join(", ") : ""),
     resource: s.Resource ?? "",
   }));
 
+  useEffect(() => {
+    setBreadcrumbs([
+      { text: "Console Home", href: "#/" },
+      { text: "AWS Step Functions", href: href(["stepfunctions"]) },
+      { text: arnName(arn), href: href(["stepfunctions", "machine"], { arn }) },
+    ]);
+  }, [arn, setBreadcrumbs]);
+
+  const start = async () => {
+    if (!parsed.ok) return;
+    setStarting(true);
+    try {
+      const r = await api.post<{ executionArn: string; sync?: unknown }>("/stepfunctions/machine/start", { arn, input: parsed.value });
+      if (r.sync) {
+        setSyncResult(r.sync);
+        d.reload();
+      } else {
+        navigate(["stepfunctions", "execution"], { arn: r.executionArn });
+      }
+      notify({ type: "success", header: "Execution started" });
+    } catch (e) {
+      notify({ type: "error", header: "Failed to start execution", content: e instanceof ApiError ? e.message : (e as Error).message });
+    } finally {
+      setStarting(false);
+    }
+  };
+
   return (
-    <Page title={arnName(arn)} crumbs={[{ label: "Step Functions", href: href(["stepfunctions"]) }, { label: arnName(arn) }]}>
-      <ErrorBox error={d.error} />
-      <div className="grid-2">
-        <Card title="Start execution">
-          <div className="stack">
-            <JsonEditor value={input} onChange={setInput} rows={8} label="Input" />
-            <ActionButton disabled={!parsed.ok} onClick={async () => {
-              const r = await api.post<{ executionArn: string; sync?: unknown }>("/stepfunctions/machine/start", { arn, input: parsed.ok ? parsed.value : {} });
-              if (r.sync) { setSyncResult(r.sync); d.reload(); } else navigate(["stepfunctions", "execution"], { arn: r.executionArn });
-            }}>Start</ActionButton>
-          </div>
-        </Card>
-        <Card title="Details">
-          <Kv rows={[
-            ["Type", <Badge value={d.data?.machine.type} />],
-            ["Status", <Badge value={d.data?.machine.status} />],
-            ["Start state", def?.StartAt],
-            ["Role", <span className="mono">{d.data?.machine.roleArn}</span>],
-          ]} />
-          {syncResult !== null && <><h3>Express (sync) result</h3><Json value={syncResult} /></>}
-        </Card>
-      </div>
-      <Tabs tabs={["Executions", "States", "Definition"]} active={tab} onChange={setTab} />
-      {tab === "Executions" && (
-        <Card actions={<button className="btn secondary small" onClick={d.reload}>Refresh</button>} title="Executions">
-          <Table rows={d.data?.executions ?? null} rowKey={(e) => e.executionArn} empty="No executions yet."
-            onRowClick={(e) => navigate(["stepfunctions", "execution"], { arn: e.executionArn })}
-            columns={[
-              { key: "name", label: "Name", className: "mono" },
-              { key: "status", label: "Status", render: (e) => <Badge value={e.status} /> },
-              { key: "startDate", label: "Started", render: (e) => formatDate(e.startDate) },
-              { key: "stopDate", label: "Stopped", render: (e) => formatDate(e.stopDate) },
-            ]} />
-        </Card>
-      )}
-      {tab === "States" && (
-        <Card title="States">
-          <Table rows={states} rowKey={(s) => s.name} columns={[
-            { key: "name", label: "State", render: (s) => <>{s.name}{s.name === def?.StartAt && <> <Badge value="start" /></>}</> },
-            { key: "type", label: "Type" },
-            { key: "next", label: "Next" },
-            { key: "resource", label: "Resource", className: "mono" },
-          ]} />
-        </Card>
-      )}
-      {tab === "Definition" && <Json value={d.data?.machine.definition} />}
-    </Page>
+    <SpaceBetween size="l">
+      <Header variant="h1">{arnName(arn)}</Header>
+      {d.error && <Alert type="error">{d.error}</Alert>}
+      <Grid gridDefinition={[{ colspan: 6 }, { colspan: 6 }]}>
+        <Container header={<Header variant="h2">Start execution</Header>}>
+          <SpaceBetween size="m">
+            <JsonEditor value={input} onChange={setInput} rows={8} label="Input (JSON)" />
+            <Button variant="primary" loading={starting} disabled={!parsed.ok} onClick={start}>Start execution</Button>
+          </SpaceBetween>
+        </Container>
+        <Container header={<Header variant="h2">Details</Header>}>
+          <SpaceBetween size="m">
+            <KeyValuePairs
+              columns={2}
+              items={[
+                { label: "Type", value: <Badge value={d.data?.machine.type} /> },
+                { label: "Status", value: <Badge value={d.data?.machine.status} /> },
+                { label: "Start state", value: def?.StartAt },
+                { label: "Role", value: <span className="mono">{d.data?.machine.roleArn}</span> },
+              ]}
+            />
+            {syncResult !== null && <Json value={syncResult} />}
+          </SpaceBetween>
+        </Container>
+      </Grid>
+      <Tabs
+        activeTabId={tab}
+        onChange={({ detail }) => setTab(detail.activeTabId)}
+        tabs={[
+          {
+            id: "executions",
+            label: "Executions",
+            content: (
+              <Table
+                header={<Header variant="h2" counter={`(${d.data?.executions.length ?? 0})`} actions={<Button iconName="refresh" onClick={d.reload} />}>Executions</Header>}
+                items={d.data?.executions ?? []}
+                trackBy="executionArn"
+                columnDefinitions={[
+                  { id: "name", header: "Name", cell: (e) => <Link href={href(["stepfunctions", "execution"], { arn: e.executionArn })}><span className="mono">{e.name}</span></Link> },
+                  { id: "status", header: "Status", cell: (e) => <Badge value={e.status} /> },
+                  { id: "start", header: "Started", cell: (e) => formatDate(e.startDate) },
+                  { id: "stop", header: "Stopped", cell: (e) => formatDate(e.stopDate) },
+                ]}
+              />
+            ),
+          },
+          {
+            id: "states",
+            label: "States",
+            content: (
+              <Table
+                header={<Header variant="h2">States</Header>}
+                items={states}
+                trackBy="name"
+                columnDefinitions={[
+                  { id: "name", header: "State", cell: (s) => s.name },
+                  { id: "type", header: "Type", cell: (s) => s.type },
+                  { id: "next", header: "Next", cell: (s) => s.next },
+                  { id: "res", header: "Resource", cell: (s) => <span className="mono">{s.resource}</span> },
+                ]}
+              />
+            ),
+          },
+          {
+            id: "definition",
+            label: "Definition",
+            content: <Container header={<Header variant="h2">Definition</Header>}><Json value={d.data?.machine.definition} /></Container>,
+          },
+        ]}
+      />
+    </SpaceBetween>
   );
 }
 
 function ExecutionDetail({ arn }: { arn: string }) {
   const d = useApi<{ execution: Record<string, any>; history: HistoryEvent[] }>(`/stepfunctions/execution${q({ arn })}`);
+  const { setBreadcrumbs } = useConsole();
   const ex = d.data?.execution;
   const machineArn = ex?.stateMachineArn as string | undefined;
   const running = ex?.status === "RUNNING";
   const reload = d.reload;
 
-  // Poll while the execution is still running.
+  useEffect(() => {
+    setBreadcrumbs([
+      { text: "Console Home", href: "#/" },
+      { text: "AWS Step Functions", href: href(["stepfunctions"]) },
+      ...(machineArn ? [{ text: arnName(machineArn), href: href(["stepfunctions", "machine"], { arn: machineArn }) }] : []),
+      { text: arnName(arn), href: href(["stepfunctions", "execution"], { arn }) },
+    ]);
+  }, [arn, machineArn, setBreadcrumbs]);
+
   useEffect(() => {
     if (!running) return;
     const timer = window.setInterval(reload, 1500);
     return () => window.clearInterval(timer);
   }, [running, reload]);
+
   return (
-    <Page
-      title={arnName(arn)}
-      crumbs={[
-        { label: "Step Functions", href: href(["stepfunctions"]) },
-        { label: arnName(machineArn), href: machineArn ? href(["stepfunctions", "machine"], { arn: machineArn }) : undefined },
-        { label: arnName(arn) },
-      ]}
-      actions={<button className="btn secondary" onClick={d.reload}>Refresh</button>}
-    >
-      <ErrorBox error={d.error} />
+    <SpaceBetween size="l">
+      <Header variant="h1" actions={<Button iconName="refresh" onClick={d.reload} />}>{arnName(arn)}</Header>
+      {d.error && <Alert type="error">{d.error}</Alert>}
       {ex && (
-        <Card>
-          <Kv rows={[
-            ["Status", <Badge value={ex.status} />],
-            ["Started", formatDate(ex.startDate)],
-            ["Stopped", formatDate(ex.stopDate)],
-            ["Error", ex.error],
-            ["Cause", ex.cause],
-          ]} />
-        </Card>
+        <Container header={<Header variant="h2">Execution summary</Header>}>
+          <KeyValuePairs
+            columns={3}
+            items={[
+              { label: "Status", value: <Badge value={ex.status} /> },
+              { label: "Started", value: formatDate(ex.startDate) },
+              { label: "Stopped", value: formatDate(ex.stopDate) },
+              { label: "Error", value: ex.error },
+              { label: "Cause", value: ex.cause },
+            ]}
+          />
+        </Container>
       )}
-      <div className="grid-2">
-        <Card title="Input"><Json value={ex?.input} /></Card>
-        <Card title="Output"><Json value={ex?.output ?? null} /></Card>
-      </div>
-      <Card title="Event history">
-        <Table rows={d.data?.history ?? null} rowKey={(e) => String(e.id)} columns={[
-          { key: "id", label: "#" },
-          { key: "type", label: "Type" },
-          { key: "state", label: "State", render: (e) => ((e.stateEnteredEventDetails ?? e.stateExitedEventDetails) as { name?: string } | undefined)?.name ?? "" },
-          { key: "timestamp", label: "Time", render: (e) => formatDate(e.timestamp) },
+      <Grid gridDefinition={[{ colspan: 6 }, { colspan: 6 }]}>
+        <Container header={<Header variant="h2">Input</Header>}><Json value={ex?.input} /></Container>
+        <Container header={<Header variant="h2">Output</Header>}><Json value={ex?.output ?? null} /></Container>
+      </Grid>
+      <Table
+        header={<Header variant="h2">Event history</Header>}
+        items={d.data?.history ?? []}
+        trackBy={(e) => String(e.id)}
+        columnDefinitions={[
+          { id: "id", header: "#", cell: (e) => e.id },
+          { id: "type", header: "Type", cell: (e) => e.type },
+          { id: "state", header: "State", cell: (e) => ((e.stateEnteredEventDetails ?? e.stateExitedEventDetails) as { name?: string } | undefined)?.name ?? "" },
+          { id: "time", header: "Time", cell: (e) => formatDate(e.timestamp) },
           {
-            key: "detail", label: "Detail", className: "wrap",
-            render: (e) => {
+            id: "detail",
+            header: "Detail",
+            cell: (e) => {
               const detail = Object.entries(e).find(([k]) => k.endsWith("EventDetails"))?.[1];
               return detail ? <span className="mono">{JSON.stringify(detail).slice(0, 240)}</span> : "";
             },
           },
-        ]} />
-      </Card>
-    </Page>
+        ]}
+      />
+    </SpaceBetween>
   );
 }

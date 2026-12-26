@@ -50,8 +50,13 @@ def _partition_regions() -> frozenset[str]:
 
 
 def known_regions() -> tuple[str, ...]:
-    """Commercial (aws partition) regions known to this botocore, plus any with a dedicated emulator."""
-    return tuple(sorted(_partition_regions() | set(dedicated_ports())))
+    """Keep only 2 regions by default (us-east-1 and sa-east-1), plus any dedicated emulator ports."""
+    raw = os.environ.get("EMULATOR_ALLOWED_REGIONS", "us-east-1,sa-east-1")
+    allowed: list[str] = []
+    for r in [*(p.strip() for p in raw.split(",") if p.strip()), *sorted(dedicated_ports())]:
+        if r not in allowed:
+            allowed.append(r)
+    return tuple(allowed)
 
 
 def default_region() -> str:

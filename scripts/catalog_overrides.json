@@ -97,6 +97,77 @@
     ],
     "cognito-idp": [
       "ListUserPools"
+    ],
+    "es": [
+      "ListDomainNames",
+      "DescribeOutboundCrossClusterSearchConnections",
+      "DescribePackages"
+    ],
+    "opensearch": [
+      "ListDomainNames",
+      "ListApplications",
+      "DescribePackages",
+      "ListDirectQueryDataSources"
+    ],
+    "ses": [
+      "ListIdentities",
+      "ListConfigurationSets",
+      "ListReceiptRuleSets"
+    ],
+    "sesv2": [
+      "ListEmailIdentities",
+      "ListConfigurationSets",
+      "ListContactLists"
+    ],
+    "elasticache": [
+      "DescribeCacheClusters",
+      "DescribeReplicationGroups",
+      "DescribeServerlessCaches"
+    ],
+    "mq": [
+      "ListBrokers",
+      "ListConfigurations"
+    ],
+    "eks": [
+      "ListClusters"
+    ],
+    "elbv2": [
+      "DescribeLoadBalancers",
+      "DescribeTargetGroups"
+    ],
+    "elb": [
+      "DescribeLoadBalancers"
+    ],
+    "acm": [
+      "ListCertificates"
+    ],
+    "backup": [
+      "ListBackupVaults",
+      "ListBackupPlans"
+    ],
+    "glue": [
+      "GetDatabases",
+      "GetJobs",
+      "GetCrawlers"
+    ],
+    "athena": [
+      "ListWorkGroups",
+      "ListNamedQueries",
+      "ListDataCatalogs"
+    ],
+    "kinesis": [
+      "ListStreams"
+    ],
+    "firehose": [
+      "ListDeliveryStreams"
+    ],
+    "cloudwatch": [
+      "DescribeAlarms",
+      "ListDashboards"
+    ],
+    "scheduler": [
+      "ListScheduleGroups",
+      "ListSchedules"
     ]
   },
   "monograms": {
@@ -119,6 +190,8 @@
     "ec2": "EC2",
     "iam": "IAM",
     "kms": "KMS",
-    "sts": "STS"
+    "sts": "STS",
+    "es": "ES",
+    "opensearch": "OS"
   }
 }

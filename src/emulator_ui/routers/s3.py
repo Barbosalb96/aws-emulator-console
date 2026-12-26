@@ -24,7 +24,11 @@ def list_buckets() -> list[dict]:
 
 @router.post("/buckets")
 def create_bucket(spec: CreateBucket) -> dict:
-    aws.client("s3").create_bucket(Bucket=spec.name)
+    region = aws.target().region
+    kwargs: dict = {"Bucket": spec.name}
+    if region and region != "us-east-1":
+        kwargs["CreateBucketConfiguration"] = {"LocationConstraint": region}
+    aws.client("s3").create_bucket(**kwargs)
     return {"created": spec.name}
 
 

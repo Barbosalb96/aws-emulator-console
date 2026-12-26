@@ -23,18 +23,28 @@ def _search_len(service: str, op: str, expr: str, **kw) -> int:
 
 
 COUNTERS: dict[str, Callable[[], int]] = {
-    "dynamodb": lambda: _search_len("dynamodb", "list_tables", "TableNames[]"),
     "s3": lambda: len(aws.client("s3").list_buckets().get("Buckets", [])),
+    "sqs": lambda: _search_len("sqs", "list_queues", "QueueUrls[]"),
+    "sns": lambda: _search_len("sns", "list_topics", "Topics[]"),
+    "secretsmanager": lambda: _search_len("secretsmanager", "list_secrets", "SecretList[]"),
+    "dynamodb": lambda: _search_len("dynamodb", "list_tables", "TableNames[]"),
     "lambda": lambda: _search_len("lambda", "list_functions", "Functions[]"),
+    "iam": lambda: _search_len("iam", "list_roles", "Roles[]"),
+    "eventbridge": lambda: len(aws.client("events").list_event_buses().get("EventBuses", [])),
     "apigateway": lambda: (
         _search_len("apigateway", "get_rest_apis", "items[]")
         + _search_len("apigatewayv2", "get_apis", "Items[]")
     ),
     "stepfunctions": lambda: _search_len("stepfunctions", "list_state_machines", "stateMachines[]"),
-    "eventbridge": lambda: len(aws.client("events").list_event_buses().get("EventBuses", [])),
-    "sqs": lambda: _search_len("sqs", "list_queues", "QueueUrls[]"),
     "appsync": lambda: _search_len("appsync", "list_graphql_apis", "graphqlApis[]"),
-    "iam": lambda: _search_len("iam", "list_roles", "Roles[]"),
+    "es": lambda: len(aws.client("es").list_domain_names().get("DomainNames", [])),
+    "opensearch": lambda: len(aws.client("opensearch").list_domain_names().get("DomainNames", [])),
+    "route53": lambda: len(aws.client("route53").list_hosted_zones().get("HostedZones", [])),
+    "route53domains": lambda: len(aws.client("route53domains").list_domains().get("Domains", [])),
+    "ses": lambda: len(aws.client("ses").list_identities().get("Identities", [])),
+    "ssm": lambda: len(aws.client("ssm").describe_parameters().get("Parameters", [])),
+    "kms": lambda: len(aws.client("kms").list_keys().get("Keys", [])),
+    "logs": lambda: len(aws.client("logs").describe_log_groups().get("logGroups", [])),
 }
 
 
